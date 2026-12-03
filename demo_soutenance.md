@@ -1,338 +1,95 @@
-# Scenario de soutenance - Satisfaction Client
+# Scénario de soutenance — Satisfaction Client
 
-Ce document sert de fil conducteur pour presenter le projet en soutenance. L'objectif est de montrer une solution concrete, pas seulement un scraper ou un modele : l'utilisateur peut analyser des avis, comprendre les irritants, corriger les erreurs, reentrainer le modele et exporter un rapport.
+Ce document prépare une présentation **indicative de 30 minutes**, suivie des questions du jury. La convocation et les consignes de dépôt feront foi. Le produit reste figé : aucune nouvelle fonctionnalité, aucun réentraînement et aucun déploiement ne sont nécessaires pour ce scénario.
 
-## 1. Objectif de la demo
+## Message central et références
 
-Montrer en 8 a 12 minutes que le projet couvre toute la chaine attendue :
+Satisfaction Client transforme des avis autorisés en analyses utiles pour prioriser les irritants, avec une chaîne vérifiable de l'import au rapport. Les résultats restent conditionnés par la provenance et la représentativité des avis.
 
-- collecte ou import d'avis clients ;
-- stockage et historisation ;
-- prediction de sentiment par un modele proprietaire ;
-- restitution metier dans une application web ;
-- correction humaine ;
-- reentrainement suivi dans MLflow ;
-- benchmark entre entreprises ;
-- API, Docker et CI pour l'industrialisation.
+- **Freeze fonctionnel vérifié au lot 10D :** `5a4dfd7f780710d49ca892c455b4b3bd060e6646`.
+- **Application validée et réellement déployée :** `f99789099fc3fa16a0c6cc2e0537e00eafc56776`.
 
-## 2. Preparation avant soutenance
+Le commit entre ces deux SHA est exclusivement documentaire. Des documents de
+préparation peuvent être publiés au-dessus du freeze sans redéployer
+l'application ; ne jamais annoncer qu'un SHA documentaire a été déployé.
 
-Depuis la racine du projet :
+## Déroulé de 30 minutes
 
-```powershell
-cd <chemin-du-depot>
-```
+| Temps indicatif | Sujet | Preuve à montrer | Message essentiel |
+| --- | --- | --- | --- |
+| 0–3 min | Besoin et utilisateur | [Cadrage](cadrage_projet.md), [Discovery](deliverables/01_Discovery_Donnees_KPI.pdf) | Lire les avis un par un ne permet pas de prioriser rapidement les problèmes. |
+| 3–6 min | Périmètre et KPI | Quatre KPI du [dossier Discovery](docs/DISCOVERY_DONNEES_KPI.md), [roadmap](deliverables/04_MVP_Roadmap_Academique.docx) | Les indicateurs ont une source, une formule et une limite de représentativité. |
+| 6–10 min | Chaîne technique | [Schéma données/ETL](deliverables/07_Schema_Donnees_ETL.pdf), [rapport](deliverables/06_Rapport_Technique.pdf) | CSV ou collecte → API → Celery/Redis → PostgreSQL → modèle → restitution. |
+| 10–18 min | Démonstration du produit | Parcours CSV synthétique ci-dessous | Montrer l'usage métier sans dépendre d'une source externe. |
+| 18–21 min | Modèle et qualité | [Preuve MLflow v53](deliverables/08_Preuve_MLflow_v53.pdf), [comparaison contrôlée](docs/ML_OPTIMIZATION_EVIDENCE.md) | Protocole traçable, classe Neutre limitée, pas de gain robuste justifiant une v54. |
+| 21–25 min | Reproductibilité et exploitation | [Preuves DevOps](docs/DEVOPS_EVIDENCE.md), runs sélectionnés ci-dessous | CI, smoke, déploiement et supervision ont des résultats réels, chacun avec sa portée. |
+| 25–28 min | Limites et décisions | [Traçabilité](docs/TRACEABILITY.md), [rapport](rapport_technique.md) | MVP mono-instance ; collecte privée distincte du produit ; pas de garantie de zéro interruption. |
+| 28–30 min | Conclusion | Synthèse | L'application aide à décider tout en laissant visibles ses limites. |
 
-Demarrer les services :
+Pour une soutenance individuelle RNCP, conserver la même logique et pouvoir justifier aussi les parties réalisées par d'autres membres. Les études de cas des blocs 2 et 3 sont des épreuves séparées ; cette présentation ne les remplace pas.
 
-```powershell
-docker-compose up -d postgres_db mlflow redis model_bootstrap celery_worker api frontend
-```
+## Démonstration applicative — huit minutes
 
-Choisir **avant la demonstration** le registre MLflow utilise. Avec des volumes
-vierges, `model_bootstrap` enregistre le pickle versionne comme premiere version
-(v1 dans ce registre neuf) : ce parcours prouve le cold start, **pas** la
-presence de v53. Pour montrer v53 et son alias `production`, ouvrir le registre
-conserve et les preuves de [docs/MLFLOW_V53_PREUVES.md](docs/MLFLOW_V53_PREUVES.md).
-Ne pas annoncer v53 a partir d'un registre vierge.
+### Préparer le direct
 
-Verifier que l'API repond :
+- Utiliser une **stack de démonstration déjà saine** et un compte de démo prévu par le projet. Ne montrer ni mot de passe, ni fichier `.env`, ni données privées à l'écran.
+- Vérifier avant l'oral que l'application et `/health` répondent, qu'une analyse synthétique terminée est consultable et que les pages utiles chargent.
+- Garder prêt le [CSV synthétique versionné](data/test_import_reviews.csv), celui du smoke de 15 avis. Une importation en direct, si elle est choisie, reste limitée à l'environnement de démonstration.
+- Préparer un **enregistrement local de secours** du même parcours, ainsi que les PDF et les liens de preuve. Cet enregistrement reste à réaliser lors d'une répétition sur une stack saine ; il n'est pas présenté comme déjà disponible.
 
-```powershell
-Invoke-RestMethod http://localhost:8000/health
-```
+### Parcours à montrer
 
-Ouvrir les interfaces utiles :
+1. **Accueil (1 min).** Montrer les priorités opérationnelles et le parcours de configuration compact lorsqu'il est terminé.
+2. **Sources (1 min).** Montrer la connexion CSV, son mapping et le contrôle avant import. Présenter Trustpilot sans lancer de collecte externe en direct.
+3. **Analyses (3 min).** Ouvrir une analyse CSV terminée. Parcourir **Vue d'ensemble**, **Insights**, **Avis** et **Exécution** : KPI, irritants, avis et journal. Dans Avis, ouvrir un verbatim et montrer les contrôles de correction humaine. Une correction réelle n'est pas nécessaire pendant l'oral.
+4. **Benchmark (1 min).** Si plusieurs analyses de démonstration comparables existent déjà, montrer la sélection et le rapport. Sinon, utiliser une capture préparée sans inventer de résultat.
+5. **Qualité IA (1 min).** Montrer les corrections et l'état du modèle. « Corrections ayant changé le sentiment » porte sur les corrections humaines, pas sur le taux d'erreur global du modèle. Ne pas déclencher de réentraînement.
+6. **Administration ou conclusion produit (1 min).** Montrer membres, plan et activité si cela apporte quelque chose au récit ; sinon résumer la valeur métier.
 
-- application React : <http://localhost:5173>
-- documentation FastAPI : <http://localhost:8000/docs>
-- MLflow : <http://localhost:5000>
+Le [smoke CSV](scripts/verify_e2e.py) a réussi sur la VM de test avec **une analyse terminée, 15 avis et un résumé**. Ce test prouve le parcours API/worker ; il ne remplace pas la démonstration visuelle de l'interface et n'établit pas l'import du corpus Trustpilot privé.
 
-Verifier le build frontend si besoin :
+## Preuves à ouvrir, dans cet ordre
 
-```powershell
-npm --prefix frontend run build
-```
+Ces liens sont des preuves historiques, pas des actions à relancer pendant l'oral.
 
-Verifier les tests backend si besoin :
+1. **Reproductibilité du candidat.** [Audit 10A](docs/DEVOPS_EVIDENCE.md#candidat-de-release-vérifié-depuis-git-lot-10a) : archive Git propre, build sans cache, base et MLflow vierges, migrations, E2E de 15 avis, redémarrage avec volumes conservés ; 246 tests backend réussis et 1 ignoré, 50 tests frontend réussis.
+2. **CI du candidat.** [Run 41608401904](https://github.com/PiKwaii93/satisfaction-scraper/actions/runs/41608401904) : quatre jobs réussis, dont le smoke E2E automatique sur `main`.
+3. **Déploiement réel.** [Run 41639303247](https://github.com/PiKwaii93/satisfaction-scraper/actions/runs/41639303247) : application au SHA `f997890...`, `current.sha` vérifié et healthchecks réussis.
+4. **Smoke et snapshot sur VM.** [Compte rendu 10B](docs/DEVOPS_EVIDENCE.md#déploiement-et-supervision-réels-du-candidat-lot-10b) : une analyse CSV terminée, 15 avis ; snapshot avec 1 `completed`, 0 `failed`, taux terminal 1,0 et 15 avis traités.
+5. **Supervision réelle.** [Alerte 41646917782](https://github.com/PiKwaii93/satisfaction-scraper/actions/runs/41646917782) : application saine, `result=alert` à cause de moins de 5 GiB libres ; [contrôle 41662964180](https://github.com/PiKwaii93/satisfaction-scraper/actions/runs/41662964180) : `healthy` après maintenance non destructive. Le premier workflow est en `failure` parce qu'il signale volontairement l'alerte.
+6. **CI du freeze 10D.** [Run 41665629278](https://github.com/PiKwaii93/satisfaction-scraper/actions/runs/41665629278) : quatre jobs réussis au SHA `5a4dfd7...` ; ce run ne démontre aucun redéploiement.
 
-```powershell
-docker-compose run --rm api sh -c "python -m pip install -r requirements-dev.txt && python -m pytest -q"
-```
+En complément, la [mesure historique de déploiement](docs/DEPLOYMENT_DOWNTIME_EVIDENCE.md) concerne le [run 36788014928](https://github.com/PiKwaii93/satisfaction-scraper/actions/runs/36788014928), à un **autre SHA** : interruption API observée de **21,177 s**, frontend **320/320 sondes saines** à une cadence d'environ une seconde. Cette mesure ne démontre ni blue/green, ni zéro interruption garanti.
 
-## 3. Parcours de demonstration recommande
+## Modèle MLflow : ce qu'il faut dire exactement
 
-### Etape 1 - Positionner le besoin
+Le [PDF de preuves v53](deliverables/08_Preuve_MLflow_v53.pdf) décrit le registre conservé **consulté le 24 septembre 2026** : v53, run associé, métriques et alias `production` vers v53 à cette date. Le hash logique du snapshot privé a été recalculé à l'identique **le 30 septembre** dans la [comparaison contrôlée](docs/ML_OPTIMIZATION_EVIDENCE.md). Le snapshot brut n'est pas publié. La recherche de cinq variantes n'a pas montré de gain final robuste justifiant de remplacer v53.
 
-Message a faire passer :
+Sur un **MLflow vierge**, le pickle bootstrap versionné est enregistré comme une nouvelle **v1**. Ce cold start reproductible ne reconstruit pas le registre historique privé v52/v53. Ne pas présenter ces deux environnements comme un seul registre ni annoncer l'état courant de l'alias sans nouvelle vérification.
 
-> Une entreprise recoit des avis clients sur plusieurs canaux. Lire chaque avis a la main prend du temps. Le projet transforme ces avis en indicateurs : satisfaction globale, irritants, avis critiques, priorites et tendances comparables.
+## Repli et enregistrement de secours
 
-Points a montrer :
+Lors de la répétition finale, enregistrer une séquence de **6 à 8 minutes** à partir du compte et des données synthétiques : connexion, Sources CSV, analyse terminée, les quatre vues Analyses, Avis, Qualité IA et, si préparé, Benchmark. Vérifier que la vidéo s'ouvre **hors réseau**, que le texte reste lisible et qu'aucun secret ou avis privé n'apparaît. Conserver quelques captures fixes des résultats et les PDF 06/08 accessibles hors ligne. La vidéo ne doit pas être présentée comme preuve d'un état VM actuel ; les runs et rapports datés portent cette preuve.
 
-- le frontend React ;
-- l'historique des analyses ;
-- le fait que l'application raisonne par entreprise et par run d'analyse.
+Si l'application ou la VM ne répond pas le jour J :
 
-### Etape 2 - Lancer une analyse Trustpilot
+1. basculer sur la vidéo de secours sans débogage long devant le jury ;
+2. montrer les PDF et les preuves CI/VM déjà archivées ;
+3. distinguer ce qui a été observé en direct de ce qui repose sur une preuve antérieure.
 
-Dans le panneau de gauche :
+Ne pas lancer de déploiement, de réentraînement, de purge Docker ou de collecte externe pour sauver la démonstration.
 
-1. choisir la source `Trustpilot` ;
-2. saisir une URL, par exemple :
+## Questions techniques à préparer
 
-```text
-https://fr.trustpilot.com/review/www.boulanger.com
-```
+- **Pourquoi FastAPI, Celery et Redis ?** API typée, traitement asynchrone et file de tâches ; distinguer la réponse du worker de la réussite métier.
+- **Pourquoi ce modèle ?** TF-IDF, note pondérée et régression logistique sont évaluables et traçables ; la classe Neutre reste la plus difficile.
+- **Comment éviter la fuite entre train et test ?** Déduplication avant split stratifié et séparation vérifiée par tests ; préciser la portée du snapshot privé.
+- **Que prouve la collecte ?** 11 281 identifiants uniques sur 16 vues accessibles de Vapoter, réconciliés hors ligne ; ni instantané simultané, ni import en base produit, ni droit de republier les verbatims.
+- **Quelle robustesse ?** Tests isolés PostgreSQL/Redis/Celery, reprise d'une analyse `failed`, healthchecks et monitor ; pas de haute disponibilité.
+- **Pourquoi la CI finale et la VM n'ont-elles pas le même SHA ?** Le commit supérieur est documentaire ; les sources exécutables contrôlées sont identiques entre les deux SHA.
+- **Que signifie l'alerte disque ?** Le monitor a détecté un risque d'exploitation alors que l'application et le snapshot étaient sains ; le retour à `healthy` a été vérifié après maintenance manuelle.
+- **Que manque-t-il pour une production ?** Gestion des secrets et des accès, sauvegarde/restauration, disponibilité multi-instance, gouvernance des données et supervision planifiée active à qualifier.
 
-3. choisir `1` page par note pour une demo rapide ;
-4. cliquer sur `Lancer l'analyse`.
+## Conclusion orale proposée
 
-Ce qu'il faut expliquer :
-
-- l'API FastAPI cree un run ;
-- Celery execute le travail en arriere-plan ;
-- Redis sert de file de taches ;
-- les resultats sont stockes dans PostgreSQL ;
-- le journal d'execution evite que l'utilisateur soit dans le flou.
-
-Plan B si le scraping est lent : ouvrir un run deja termine depuis l'historique.
-
-### Etape 3 - Montrer l'import CSV
-
-Dans le panneau de gauche :
-
-1. choisir la source `CSV` ;
-2. saisir une entreprise, par exemple `Entreprise Test CSV` ;
-3. importer le fichier :
-
-```text
-data/test_import_reviews.csv
-```
-
-4. verifier le controle avant import ;
-5. ajuster les colonnes si necessaire ;
-6. cliquer sur `Importer le CSV`.
-
-Ce qu'il faut expliquer :
-
-- le produit ne depend pas uniquement de Trustpilot ;
-- une entreprise peut fournir son propre export d'avis ;
-- le mapping manuel rend l'import robuste aux noms de colonnes differents.
-
-### Etape 4 - Lire le rapport entreprise
-
-Sur un run termine, montrer :
-
-- le nombre d'avis analyses ;
-- la note moyenne ;
-- la confiance IA ;
-- la repartition des sentiments ;
-- la repartition par note ;
-- les irritants detectes ;
-- les avis critiques ;
-- les incoherences note / texte ;
-- le score sante ;
-- les priorites recommandees.
-
-Message a faire passer :
-
-> Le livrable n'est pas seulement une prediction de sentiment. C'est une aide a la decision pour prioriser les problemes clients.
-
-### Etape 5 - Corriger des avis
-
-Dans le tableau des avis :
-
-1. changer de page si besoin ;
-2. lire quelques verbatims ;
-3. corriger un sentiment incoherent ;
-4. montrer que la correction apparait dans la qualite IA.
-
-Ce qu'il faut expliquer :
-
-- le modele n'est pas considere parfait ;
-- les erreurs deviennent des donnees utiles ;
-- la boucle humaine permet d'ameliorer le corpus.
-
-### Etape 6 - Montrer le modele evalue et versionne
-
-Dans le bloc `Entrainement IA` :
-
-1. montrer le nombre de corrections et la boucle de feedback ;
-2. presenter le [PDF de preuves v53](deliverables/08_Preuve_MLflow_v53.pdf) et les [exports assainis](deliverables/mlflow_v53_evidence/README.md), prepares a partir du registre conserve consulte en lecture seule le 24 septembre 2026 ;
-3. montrer les metriques, la matrice de confusion et le hash **enregistre** du dataset ; preciser que le snapshot n'a pas ete rehache independamment ;
-4. indiquer que l'alias `production` pointait vers v53 a cette consultation. Si le registre conserve est disponible au moment de la demo, verifier cet etat a nouveau en direct ; sur un registre vierge, ne pas annoncer v53.
-
-Ce qu'il faut expliquer :
-
-- le modele est entrainable depuis l'application, mais la demo n'exige aucun nouvel entrainement ;
-- les corrections humaines ont un poids plus fort ;
-- MLflow garde l'historique des versions ;
-- l'alias de production indique quelle version est utilisee.
-
-### Etape 7 - Comparer plusieurs entreprises
-
-Dans le benchmark :
-
-1. selectionner deux a quatre runs termines ;
-2. cliquer sur `Comparer` ;
-3. montrer :
-
-- l'entreprise la plus a risque ;
-- le plus gros volume ;
-- le sentiment commun principal ;
-- les irritants communs ;
-- les irritants propres ;
-- l'export PDF.
-
-Message a faire passer :
-
-> La solution peut etre utilisee pour comparer plusieurs marques, magasins ou periodes d'analyse.
-
-### Etape 8 - Montrer l'API et l'industrialisation
-
-Ouvrir <http://localhost:8000/docs>.
-
-Points a montrer :
-
-- endpoints d'analyse ;
-- endpoints d'import CSV ;
-- endpoints de correction humaine ;
-- endpoints de reentrainement ;
-- authentification JWT et roles par organisation ;
-- endpoint `/health`.
-
-Puis expliquer rapidement :
-
-- Docker Compose pour rendre le projet reproductible ;
-- GitHub Actions pour la CI et le deploiement sur VM de test ;
-- tests backend, frontend, build Docker et smoke E2E manuel ;
-- KPI et supervision de test avec leurs limites de preuve ;
-- PostgreSQL pour l'historique ;
-- MLflow pour le modele.
-
-## 4. Commandes utiles pendant la demo
-
-Voir les conteneurs :
-
-```powershell
-docker-compose ps
-```
-
-Suivre les logs API :
-
-```powershell
-docker-compose logs -f api
-```
-
-Suivre les logs Celery :
-
-```powershell
-docker-compose logs -f celery_worker
-```
-
-Verifier les runs en base :
-
-```powershell
-docker-compose exec postgres_db psql -U admin -d satisfaction_client -c "SELECT run_id, status, total_reviews, started_at, completed_at FROM analysis_runs ORDER BY run_id DESC LIMIT 10;"
-```
-
-Verifier le modele de production dans MLflow depuis l'application :
-
-```text
-http://localhost:5000
-```
-
-## 5. Plan B en cas d'imprevu
-
-Si Trustpilot est lent ou bloque :
-
-- utiliser un run deja termine dans l'historique ;
-- faire une demo avec l'import CSV ;
-- montrer le journal d'execution d'un ancien run ;
-- ouvrir le rapport PDF exporte ;
-- ouvrir MLflow pour prouver le suivi modele.
-
-Si le frontend ne se recharge pas :
-
-```powershell
-docker-compose up -d --force-recreate frontend
-```
-
-Si l'API ou le worker ont besoin d'etre reconstruits :
-
-```powershell
-docker-compose up -d --build api celery_worker frontend
-```
-
-Si le modele MLflow ne semble pas a jour :
-
-```powershell
-docker-compose logs --tail=100 celery_worker
-```
-
-## 6. Questions probables du jury
-
-### Pourquoi FastAPI plutot que Flask ?
-
-FastAPI est adapte a une API produit moderne : validation automatique avec Pydantic, documentation Swagger native, bonne lisibilite des schemas et compatibilite avec les traitements asynchrones. Flask aurait aussi ete possible, mais FastAPI colle mieux a l'architecture API du projet.
-
-### Pourquoi scikit-learn plutot qu'un LLM ?
-
-La contrainte du projet est de construire un modele proprietaire. scikit-learn est explicable, leger, versionnable avec MLflow et suffisant pour un MVP sur corpus annote. Un modele Transformer pourrait etre une evolution future, mais il serait plus couteux et moins simple a justifier dans ce cadre.
-
-### Pourquoi garder la note si on veut privilegier le texte ?
-
-La note reste un signal utile, mais elle est ponderee. Le texte garde une influence centrale. Cela permet de gerer les cas ou la note et le verbatim ne racontent pas exactement la meme chose.
-
-### Pourquoi ajouter l'import CSV ?
-
-Le scraping n'est pas toujours possible ni souhaitable. L'import CSV rend la solution utilisable avec des exports clients, des donnees internes ou d'autres plateformes d'avis.
-
-### Comment les corrections humaines ameliorent-elles le modele ?
-
-Chaque correction est stockee en base. Lors du reentrainement, ces corrections sont reintegrees au dataset avec un poids plus eleve que les anciennes annotations. Elles rapprochent donc le modele des erreurs observees en conditions reelles.
-
-### Quelles sont les limites actuelles ?
-
-- classe `Neutre` plus difficile a apprendre ;
-- ironie et avis tres courts difficiles ;
-- dependance au HTML Trustpilot pour le scraping ;
-- besoin de plus de secteurs et d'entreprises ;
-- collecte privee Vapoter prouvee sur les vues accessibles : 16 langues, 476 pages et 11 281 IDs uniques apres reconciliation hors ligne ; les anciens fichiers Showroomprive et le HTTP 403 ne constituent pas cette preuve ;
-- supervision limitee a la VM de test ; un heartbeat planifie est prouve, mais
-  aucune sonde planifiee active de la VM n'est encore demontree.
-
-### Quelles sont les prochaines evolutions ?
-
-- ajouter plus de tests automatises ;
-- brancher d'autres sources d'avis ;
-- renforcer la classification thematique ;
-- renforcer la gestion des secrets et l'authentification pour la production ;
-- verifier une sonde planifiee active de la VM avec le cron horaire deja retabli ;
-- suivre les performances et la derive du modele.
-
-## 7. Preuves a montrer dans le code
-
-Fichiers utiles :
-
-- `docker-compose.yml` : orchestration des services ;
-- `app/api/main.py` : entree FastAPI ;
-- `app/api/routes/analysis_runs.py` : endpoints d'analyse ;
-- `app/api/routes/model_training.py` : endpoints de reentrainement ;
-- `app/api/services/analysis_service.py` : logique metier des analyses ;
-- `app/api/services/training_service.py` : logique de reentrainement ;
-- `app/train_model.py` : pipeline ML historique et entrainement ;
-- `frontend/src/App.tsx` : interface produit ;
-- `tests/` : tests backend ;
-- `.github/workflows/ci.yml` : pipeline CI ;
-- `docs/TRACEABILITY.md` : exigences, preuves et limites ;
-- `docs/SCHEMA_DONNEES_ETL.md` : 16 tables produit, relations, isolation et ETL ;
-- `docs/DEVOPS_EVIDENCE.md` : runs CI, deploiements, rollback, KPI et supervision ;
-- `README.md` : installation et commandes ;
-- `cahier_des_charges.md` : besoin et cadrage ;
-- `rapport_technique.md` : architecture technique.
-
-## 8. Conclusion a dire
-
-> Le projet est parti d'un pipeline de scraping, puis a evolue vers une application produit. Aujourd'hui, une entreprise peut analyser des avis, identifier ses irritants, comparer plusieurs analyses, corriger les erreurs du modele et relancer un entrainement suivi dans MLflow. La solution reste un MVP, mais elle couvre deja les briques essentielles d'un produit data exploitable.
+> Le projet transforme des avis clients en priorités exploitables et garde une trace des données, du modèle et des traitements. Le parcours CSV de 15 avis, la reproductibilité, le déploiement et la supervision ont été vérifiés sur leurs périmètres respectifs. La solution reste un MVP mono-instance : ses résultats et sa disponibilité doivent être présentés avec leurs limites.
